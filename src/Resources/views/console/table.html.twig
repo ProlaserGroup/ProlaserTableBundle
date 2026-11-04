@@ -1,0 +1,165 @@
+{#
+Console table of the Prolaser / TS intranets (KilikTable): toolbar (rows per page, refresh button carrying the
+live refresh dot and last refresh time, clear filters, tableExtraAction block), sticky header option
+(templateParams.fixedHeader), placeholders while loading, numbered pagination.
+
+Use it with {% embed '@KilikTable/console/table.html.twig' with {table: table} %} or Table::setTemplate().
+
+Parameters:
+  errorCountLabel (string, optional) — label of the errors column whose header carries the error count badge
+                                       (@ProlaserUi/partials/ui/_error_count_column_header.html.twig, ProlaserUiBundle)
+#}
+{% use "@KilikTable/_blocks.html.twig" with
+    tableHeadMassActionsColumn as parent_tableHeadMassActionsColumn,
+    tableFilterMassActionsColumn as parent_tableFilterMassActionsColumn,
+    tableBodyMassActionsColumn as parent_tableBodyMassActionsColumn %}
+
+{% block tableBeforePanel %}
+{% endblock tableBeforePanel %}
+
+<div class="panel panel-info">
+    <div class="panel-heading">
+        <div class="panel-title">
+            {% block tableTitle %}
+            {% endblock tableTitle %}
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center">
+            <div>
+                {% include "@KilikTable/console/_rowPerPage.html.twig" %}
+                <button type="button" class="btn btn-normal" id="{{ table.id }}_submit"
+                        title="{{ 'kiliktable.refresh'|trans }}">
+                    {{ ux_icon('mdi:refresh', { height: '22', width: '22', fill: 'white' }) }}
+                </button>
+                <button type="button" class="btn btn-normal btn-clear-filters d-none" id="btnGroupDropFilter">
+                    {{ ux_icon('bi:ban', { height: '22', width: '22', fill: 'white' }) }} Vider les filtres
+                    <span id="nbFilters" class="badge bg-primary rounded"></span>
+                </button>
+            </div>
+            <div class="d-flex justify-content-end">
+                {% block tableExtraAction %}
+                {% endblock tableExtraAction %}
+            </div>
+        </div>
+    </div>
+
+    <div class="panel-body table-responsive {% if table.templateParams.fixedHeader is defined and table.templateParams.fixedHeader == true %}table-fixed-header{% endif %}">
+        {% block tableMetadata %}
+            <div style="display:none;width:0; height:0;" data-kiliktable-id="{{ table.id }}"
+                 data-kiliktable-path="{{ table.path }}">{{ table.options | json_encode | raw }}</div>
+        {% endblock tableMetadata %}
+
+        <div id="{{ table.id }}_placeholder_template" style="display: none">
+            {% include "@KilikTable/_placeholderLoader.html.twig" ignore missing %}
+        </div>
+
+        <table class="table table-hover table-striped {% if table.templateParams.fixedHeader is defined and table.templateParams.fixedHeader == true %}fixed-header{% endif %}" id="{{ table.id }}">
+            <thead>
+            {% block tableHead %}
+                <tr class="header-row header-text">
+                    {% block tableHeadMassActionsColumn %}
+                        {{ block('parent_tableHeadMassActionsColumn') }}
+                    {% endblock %}
+                    {% block tableHeadStdColumns %}
+                        {# errorCountLabel matched on the label: some consoles reuse a column name #}
+                        {% for column in table.columns %}
+                            {% if errorCountLabel is defined and column.label == errorCountLabel %}
+                                {% include '@ProlaserUi/partials/ui/_error_count_column_header.html.twig' %}
+                            {% else %}
+                                {% include "@KilikTable/_columnName.html.twig" %}
+                            {% endif %}
+                        {% endfor %}
+                    {% endblock tableHeadStdColumns %}
+                </tr>
+                {% if table.columns|length > 0 %}
+                    <tr class="filter-row">
+                        {% block tableFilterMassActionsColumn %}
+                            {{ block('parent_tableFilterMassActionsColumn') }}
+                        {% endblock %}
+                        {% block tableHeadStdFilters %}
+                            {% for column in table.columns %}
+                                {% include "@KilikTable/_columnFilter.html.twig" %}
+                            {% endfor %}
+                        {% endblock tableHeadStdFilters %}
+                    </tr>
+                {% endif %}
+            {% endblock tableHead %}
+            </thead>
+
+            <tbody id="{{ table.bodyId }}" data-placeholder-count="{{ table.rowsPerPage }}"
+                   data-column-count="{{ table.columns|length }}">
+            {% block tableBody %}
+                {% if tableRenderBody is defined %}
+                    {% for row in rows %}
+                        <tr>
+                            {% block tableBodyMassActionsColumn %}
+                                {{ block('parent_tableBodyMassActionsColumn') }}
+                            {% endblock %}
+                            {% block tableBodyStdColumns %}
+                                {% for column in table.columns %}
+                                    {% if column.cellTemplate is not null %}
+                                        {% include column.cellTemplate %}
+                                    {% else %}
+                                        {% include "@KilikTable/_columnCell.html.twig" %}
+                                    {% endif %}
+                                {% endfor %}
+                            {% endblock tableBodyStdColumns %}
+                        </tr>
+                    {% else %}
+                        {% include "@KilikTable/_emptyRow.html.twig" %}
+                    {% endfor %}
+                {% endif %}
+            {% endblock tableBody %}
+            </tbody>
+            {% if table.haveTotalColumns %}
+                <tfoot id="{{ table.id }}_foot">
+                {% block tableFoot %}
+                    {% if tableRenderFoot is defined %}
+                        <tr>
+                            {% block tableFootStdColumns %}
+                                {% for key, column in table.columns %}
+                                    {% if not column.hidden %}
+                                        <td {% if column.displayClass %}class="{{ column.displayClass }}"{% endif %}>
+                                            {% if key == 0 and not column.isUseTotal %}
+                                                {{ 'kiliktable.total' | trans | upper }}
+                                            {% elseif column.isUseTotal %}
+                                                {{ column.total }}
+                                            {% endif %}
+                                        </td>
+                                    {% endif %}
+                                {% endfor %}
+                            {% endblock tableFootStdColumns %}
+                        </tr>
+                    {% endif %}
+                {% endblock tableFoot %}
+                </tfoot>
+            {% endif %}
+        </table>
+    </div>
+
+    <div class="panel-footer">
+        <div class="row">
+            <div class="col-6">
+                {% block tableStats %}
+                    <span id="{{ table.id }}_stats">
+                        {% block tableStatsAjax %}
+                            {% include "@KilikTable/_stats.html.twig" %}
+                        {% endblock tableStatsAjax %}
+                    </span>
+                {% endblock tableStats %}
+            </div>
+            <div class="col-6 text-end">
+                {% block tablePagination %}
+                    <div id="{{ table.id }}_pagination" class="btn-group">
+                        {% block tablePaginationAjax %}
+                            {% include "@KilikTable/console/_paginationNumbers.html.twig" %}
+                        {% endblock tablePaginationAjax %}
+                    </div>
+                {% endblock tablePagination %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{% block tableAfterPanel %}
+{% endblock tableAfterPanel %}

@@ -1,0 +1,9 @@
+{# @KilikTable/_rowsPerPage.html.twig #}
+<select id="{{ table.id }}_rows_per_page" class="form-select form-select-sm w-auto d-inline-block">
+    {% for rowsPerPage in table.rowsPerPageOptions %}
+        <option value="{{ rowsPerPage }}">{{ rowsPerPage }}</option>
+    {% endfor %}
+</select>
+<label class="d-inline-block">
+    {{ "kiliktable.rows_per_page" |trans }}
+</label>

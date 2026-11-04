@@ -1,0 +1,23 @@
+{# @kilik/_pagination.html.twig #}
+
+{# basic pagination #}
+{% if tableRenderPagination is defined %}
+    <a href="#" class="btn btn-sm btn-outline-primary tablePaginationButton {% if table.page < 2 %}disabled{% endif %}"
+       data-table-page="1">
+        {{ ux_icon('bi:arrow-bar-left', { height: '20', width: '20' }) }}
+    </a>
+    <a href="#" class="btn btn-sm btn-outline-primary tablePaginationButton {% if table.page < 2 %}disabled{% endif %}"
+       data-table-page="{{ table.page-1 }}">
+        {{ ux_icon('bi:arrow-left', { height: '20', width: '20' }) }}
+    </a>
+    <a href="#"
+       class="btn btn-sm btn-outline-primary tablePaginationButton {% if table.page > table.lastPage-1 %}disabled{% endif %}"
+       data-table-page="{{ table.page+1 }}">
+        {{ ux_icon('bi:arrow-right', { height: '20', width: '20' }) }}
+    </a>
+    <a href="#"
+       class="btn btn-sm btn-outline-primary tablePaginationButton {% if table.page == table.lastPage %}disabled{% endif %}"
+       data-table-page="{{ table.lastPage }}">
+        {{ ux_icon('bi:arrow-bar-right', { height: '20', width: '20' }) }}
+    </a>
+{% endif %}

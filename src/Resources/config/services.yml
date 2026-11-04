@@ -4,6 +4,12 @@ services:
         class: Kilik\TableBundle\Services\TableService
         arguments:    ["@twig","@form.factory"]
         public: true
+    # TableService for queries on the SAP connection (SQL Server): LIKE filters escaped, cached total rows, optional
+    # narrowed SELECT (narrowSelectFields table option); shared by the Prolaser and TS intranets
+    kilik_table_sap:
+        class: Kilik\TableBundle\Services\CustomSAPTableService
+        arguments:    ["@twig","@form.factory"]
+        public: true
     kilik_table_api:
         class: Kilik\TableBundle\Services\TableApiService
         arguments:    ["@twig","@form.factory"]
@@ -11,3 +17,4 @@ services:
 
     Kilik\TableBundle\Services\TableService: '@kilik_table'
     Kilik\TableBundle\Services\TableApiService: '@kilik_table_api'
+    Kilik\TableBundle\Services\CustomSAPTableService: '@kilik_table_sap'

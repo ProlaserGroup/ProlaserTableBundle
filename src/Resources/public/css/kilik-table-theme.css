@@ -314,3 +314,51 @@ td.kt-filter-clearable:has(> .table-filter-filled) .kt-filter-clear {
 [id$="_pagination"].btn-group > .btn svg {
   fill: currentColor;
 }
+
+/* ── Live refresh (liveRefreshInterval option) ───────────────────────────── */
+/* Refresh button of a live table: small green dot telling the table updates by itself */
+.kilik-live {
+  position: relative;
+}
+.kilik-live::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--cui-success);
+  box-shadow: 0 0 0 0 var(--cui-success);
+  animation: kilik-live-pulse 2.5s ease-out infinite;
+}
+@keyframes kilik-live-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(var(--cui-success-rgb), .6); }
+  70% { box-shadow: 0 0 0 6px rgba(var(--cui-success-rgb), 0); }
+  100% { box-shadow: 0 0 0 0 rgba(var(--cui-success-rgb), 0); }
+}
+/* Row changed by a live refresh: brief highlight. CoreUI paints cells with an inset box-shadow (table accent), so the
+   highlight is an inset box-shadow too, on the cells */
+.kilik-row-live-updated > td {
+  animation: kilik-live-flash 4s ease-out;
+}
+@keyframes kilik-live-flash {
+  0%, 30% { box-shadow: inset 0 0 0 9999px var(--cui-warning-bg-subtle); }
+  100% { box-shadow: inset 0 0 0 9999px transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kilik-live::after,
+  .kilik-row-live-updated > td {
+    animation: none;
+  }
+}
+
+/* Date and time of the last refresh, next to the refresh button (showLastRefresh / live tables) */
+.kilik-last-refresh {
+  margin: 0 .75rem 0 .25rem;
+  font-size: .8rem;
+  color: var(--cui-secondary-color);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  vertical-align: middle;
+}

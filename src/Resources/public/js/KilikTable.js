@@ -30,6 +30,16 @@ function KilikTable(id, path, options) {
     this.lastReloadTime = Date.now(); // Last reload timestamp
     this.visibilityChangeHandler = null; // Reference to the visibility change event handler
 
+    // Live refresh: silent reload every liveRefreshInterval ms (0 = disabled) while the user isn't working on the table
+    this.liveRefreshInterval = 0;
+    this.liveRefreshIdleDelay = 10000; // No live refresh until this long after the last interaction with the table
+    this.liveRefreshTimer = null;
+    this.liveXhr = null;
+    this.lastInteractionTime = 0;
+    this.lastTableBody = null;
+    // "Actualisé le ... à ..." next to the refresh button: null = only on live tables (liveRefreshInterval > 0)
+    this.showLastRefresh = null;
+
     // apply styles on sorted columns
     this.sortColumnClassSortable = "glyphicon-sort";
     this.sortColumnClassSorted = "glyphicon-sort-by-alphabet";
@@ -68,7 +78,9 @@ function KilikTable(id, path, options) {
             "skipLoadFromLocalStorage",
             "skipLoadFilterFromLocalStorage",
             "autoReloadOnVisibility",
-            "autoReloadTimeout"
+            "autoReloadTimeout",
+            "liveRefreshInterval",
+            "showLastRefresh"
         ]
         for (optionKey in options) {
             if (allowedOptions.indexOf(optionKey) !== -1) {
@@ -219,6 +231,9 @@ function KilikTable(id, path, options) {
 
         // init auto-reload
         this.initAutoReload();
+
+        // init live refresh (opt-in through the liveRefreshInterval option)
+        this.initLiveRefresh();
 
         $table.trigger('kilik:init:end', [table]);
     };
@@ -595,13 +610,7 @@ function KilikTable(id, path, options) {
         var table = this;
         this.lastReloadSignature = this.getReloadSignature();
         this.showPlaceholders();
-        var postData = $("form[name=" + id + "_form]").serializeArray();
-        postData.push({"name": "page", "value": table.page,});
-        postData.push({"name": "rowsPerPage", "value": table.rowsPerPage,});
-        for (key in table.hiddenColumns) {
-            postData.push({"name": "hiddenColumns[" + table.hiddenColumns[key] + "]", "value": 1,});
-        }
-        //postData.push({"name": "hiddenColumns", "value": table.hiddenColumns.serializeArray(), });
+        var postData = this.getReloadPostData();
 
         // save data to localstorage
         table.saveToLocalStorage();
@@ -612,40 +621,207 @@ function KilikTable(id, path, options) {
         if (this.xhr) {
             this.xhr.abort();
         }
+        // An explicit reload wins over a pending live refresh
+        if (this.liveXhr) {
+            this.liveXhr.abort();
+        }
 
         // and send the query
         this.xhr = $.post(this.path, postData,
             function (dataRaw) {
-                var data = $.parseJSON(dataRaw);
-                $("#" + id + "_body").html(data.tableBody);
-                $("#" + id + "_foot").html(data.tableFoot);
-                $("#" + id + "_stats").html(data.tableStats);
-                $("#" + id + "_pagination").html(data.tablePagination);
-                table.totalRows = data.totalRows;
-                table.totalFilteredRows = data.filteredRows;
-                table.page = data.page;
-                table.lastPage = data.lastPage;
-
-                // rebind click on pagination buttons
-                $("#" + id + "_pagination .tablePaginationButton").click(function (event) {
-                    event.preventDefault();
-                    var button = $(this);
-                    table.page = button.attr("data-table-page");
-                    table.doReload();
-                });
-                table.updateFilledFilters();
+                table.applyReloadData($.parseJSON(dataRaw));
             }
         ).done(function (dataRaw) {
-            table.initMassActions();
-            // callback
-            table.updateLastReloadTime();
-            table.afterReload(dataRaw);
+            table.afterApplyReloadData(dataRaw);
             table.hidePlaceholders();
-            $("#" + id).trigger('kilik:reload:end', [table]);
         }).fail(function (jqXHR, textStatus, errorThrown) {
             // Only remove placeholders if it's not an abort (to avoid hiding them when a new request starts)
             if (textStatus !== 'abort') {
                 table.hidePlaceholders();
+            }
+        });
+    };
+
+    /**
+     * Form data of a reload: filters, sort, page, rows per page and hidden columns
+     */
+    this.getReloadPostData = function () {
+        var postData = $("form[name=" + id + "_form]").serializeArray();
+        postData.push({"name": "page", "value": this.page,});
+        postData.push({"name": "rowsPerPage", "value": this.rowsPerPage,});
+        for (var key in this.hiddenColumns) {
+            postData.push({"name": "hiddenColumns[" + this.hiddenColumns[key] + "]", "value": 1,});
+        }
+
+        return postData;
+    };
+
+    /**
+     * Puts the server response of a reload in the page
+     */
+    this.applyReloadData = function (data) {
+        var table = this;
+        $("#" + id + "_body").html(data.tableBody);
+        $("#" + id + "_foot").html(data.tableFoot);
+        $("#" + id + "_stats").html(data.tableStats);
+        $("#" + id + "_pagination").html(data.tablePagination);
+        table.totalRows = data.totalRows;
+        table.totalFilteredRows = data.filteredRows;
+        table.page = data.page;
+        table.lastPage = data.lastPage;
+        table.lastTableBody = data.tableBody;
+
+        // rebind click on pagination buttons
+        $("#" + id + "_pagination .tablePaginationButton").click(function (event) {
+            event.preventDefault();
+            var button = $(this);
+            table.page = button.attr("data-table-page");
+            table.doReload();
+        });
+        table.updateFilledFilters();
+    };
+
+    /**
+     * Callbacks run once a reload response is in the page (mass actions, afterReload, kilik:reload:end event)
+     */
+    this.afterApplyReloadData = function (dataRaw) {
+        this.initMassActions();
+        this.updateLastReloadTime();
+        this.afterReload(dataRaw);
+        $("#" + id).trigger('kilik:reload:end', [this]);
+    };
+
+    // ── Live refresh ─────────────────────────────────────────────────────────
+
+    /**
+     * Silent periodic reload of the current page of the table (filters, sort and page kept): no placeholders, nothing
+     * redrawn when the rows didn't change, changed rows briefly highlighted. Skipped while the user works on the table
+     * (row checked, filter being typed, dropdown or modal open, recent click or key press) so nothing moves under them.
+     */
+    this.initLiveRefresh = function () {
+        var table = this;
+
+        if (!this.liveRefreshInterval || this.liveRefreshInterval <= 0 || this.liveRefreshTimer) {
+            return;
+        }
+
+        var markInteraction = function (event) {
+            if (table.isTableElement(event.target)) {
+                table.lastInteractionTime = Date.now();
+            }
+        };
+        document.addEventListener('pointerdown', markInteraction, true);
+        document.addEventListener('keydown', markInteraction, true);
+
+        this.liveRefreshTimer = setInterval(function () {
+            table.liveRefresh();
+        }, this.liveRefreshInterval);
+
+        // Back on the tab after a while: refresh at once rather than at the next tick
+        document.addEventListener('visibilitychange', function () {
+            if (!document.hidden && Date.now() - table.lastReloadTime > table.liveRefreshInterval) {
+                table.liveRefresh();
+            }
+        });
+
+        $("#" + id + "_submit")
+            .addClass('kilik-live')
+            .attr('title', 'Actualisation automatique toutes les ' + Math.round(this.liveRefreshInterval / 1000)
+                + ' s (cliquer pour actualiser maintenant)');
+    };
+
+    /** Whether an element belongs to the table, its toolbar or its filters form */
+    this.isTableElement = function (element) {
+        if (!element || !element.closest) {
+            return false;
+        }
+
+        return element.closest('#' + id) !== null
+            || element.closest('form[name=' + id + '_form]') !== null
+            || element.closest('#' + id + '_container') !== null;
+    };
+
+    this.isIdleForLiveRefresh = function () {
+        var $table = $('#' + this.id);
+        var active = document.activeElement;
+
+        if (document.hidden) {
+            return false;
+        }
+        if ((this.xhr && this.xhr.readyState !== 4) || (this.liveXhr && this.liveXhr.readyState !== 4)) {
+            return false;
+        }
+        if (Date.now() - this.lastInteractionTime < this.liveRefreshIdleDelay) {
+            return false;
+        }
+        if ($('[name="kilik_' + this.id + '_selected[]"]:checked', $table).length > 0) {
+            return false;
+        }
+        if (active && /^(INPUT|SELECT|TEXTAREA)$/.test(active.tagName) && this.isTableElement(active)) {
+            return false;
+        }
+        if ($('.dropdown-menu.show', $table).length > 0 || $('.modal.show').length > 0) {
+            return false;
+        }
+        // Filters changed but not applied yet: the user is still typing them
+        if (this.getReloadSignature() !== this.lastReloadSignature) {
+            return false;
+        }
+
+        return true;
+    };
+
+    this.liveRefresh = function () {
+        var table = this;
+
+        if (!this.isIdleForLiveRefresh()) {
+            return;
+        }
+
+        var startedAt = Date.now();
+        this.liveXhr = $.post(this.path, this.getReloadPostData(), function (dataRaw) {
+            var data = $.parseJSON(dataRaw);
+
+            // The user started working on the table meanwhile, or nothing changed: leave the page as it is
+            if (table.lastInteractionTime > startedAt || !table.isIdleForLiveRefreshApply()) {
+                return;
+            }
+            table.updateLastReloadTime();
+            if (data.tableBody === table.lastTableBody) {
+                return;
+            }
+
+            var previousRows = table.getRowSignatures();
+            table.applyReloadData(data);
+            table.afterApplyReloadData(dataRaw);
+            table.highlightChangedRows(previousRows);
+        });
+    };
+
+    /** Same checks as before the request, minus the pending request itself */
+    this.isIdleForLiveRefreshApply = function () {
+        var liveXhr = this.liveXhr;
+        this.liveXhr = null;
+        var idle = this.isIdleForLiveRefresh();
+        this.liveXhr = liveXhr;
+
+        return idle;
+    };
+
+    this.getRowSignatures = function () {
+        var signatures = {};
+        $("#" + id + "_body > tr").each(function () {
+            signatures[$(this).text().replace(/\s+/g, ' ').trim()] = true;
+        });
+
+        return signatures;
+    };
+
+    this.highlightChangedRows = function (previousRows) {
+        $("#" + id + "_body > tr").each(function () {
+            var signature = $(this).text().replace(/\s+/g, ' ').trim();
+            if (!previousRows[signature]) {
+                $(this).addClass('kilik-row-live-updated');
             }
         });
     };
@@ -711,6 +887,36 @@ function KilikTable(id, path, options) {
      */
     this.updateLastReloadTime = function () {
         this.lastReloadTime = Date.now();
+        this.renderLastRefresh();
+    };
+
+    /**
+     * Date and time of the last data refresh (manual reload, or live refresh check even when nothing changed),
+     * shown right after the refresh button
+     */
+    this.renderLastRefresh = function () {
+        var shown = this.showLastRefresh === null ? this.liveRefreshInterval > 0 : this.showLastRefresh;
+        if (!shown) {
+            return;
+        }
+
+        var $label = $('#' + id + '_last_refresh');
+        if ($label.length === 0) {
+            var $button = $('#' + id + '_submit');
+            if ($button.length === 0) {
+                return;
+            }
+            $label = $('<span>', {
+                id: id + '_last_refresh',
+                'class': 'kilik-last-refresh',
+                title: 'Date et heure de la dernière actualisation des données',
+                'aria-live': 'polite',
+            });
+            $button.after($label);
+        }
+
+        var now = new Date(this.lastReloadTime);
+        $label.text('Actualisé le ' + now.toLocaleDateString('fr-FR') + ' à ' + now.toLocaleTimeString('fr-FR'));
     };
 
 

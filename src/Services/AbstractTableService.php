@@ -46,6 +46,7 @@ abstract class AbstractTableService implements TableServiceInterface
     {
         // prepare defaults values
         $defaultValues = array();
+
         foreach ($table->getAllFilters() as $filter) {
             if (null !== $filter->getDefaultValue()) {
                 $defaultValues[$filter->getName()] = $filter->getDefaultValue();
@@ -54,6 +55,7 @@ abstract class AbstractTableService implements TableServiceInterface
 
         $data = array_merge($defaultValues, $data);
         $form = $this->formFactory->createNamedBuilder($table->getId().'_form', FormType::class, $data);
+
         //$this->formBuilder->set
         foreach ($table->getAllFilters() as $filter) {
             $form->add(
@@ -100,6 +102,7 @@ abstract class AbstractTableService implements TableServiceInterface
         $stream = fopen('php://memory', 'w+');
         // execute query with filters, without pagination, only scalar results
         $rows = $this->getRows($table, $request, false, false);
+
         // first line: keys
         if (count($rows) > 0) {
             $headers = array_map(function($column){

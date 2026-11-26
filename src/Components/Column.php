@@ -173,6 +173,7 @@ class Column
         if (is_null($this->name) && null !== $filter) {
             $this->name = [$filter->getName()];
         }
+
         $this->filter = $filter;
 
         return $this;
@@ -318,6 +319,7 @@ class Column
     public function getAutoInvertedSort()
     {
         $result = [];
+
         foreach ($this->getSort() as $sort => $order) {
             $order = strtolower($order);
             $result[$sort] = ($order == 'asc' ? 'desc' : 'asc');
@@ -434,6 +436,7 @@ class Column
         if (!in_array($displayFormat, static::FORMATS)) {
             throw new \InvalidArgumentException("bad format '{$displayFormat}'");
         }
+
         $this->displayFormat = $displayFormat;
 
         return $this;
@@ -652,14 +655,17 @@ class Column
     public function getValue(array $row, array $rows = [])
     {
         $rawValue = null;
+
         foreach ($this->getNames() as $name) {
             if (isset($row[$name])) {
                 $rawValue = $row[$name];
                 break;
             }
         }
+
         // if a callback is set
         $callback = $this->getDisplayCallback();
+
         if (!is_null($callback)) {
             if (!is_callable($callback)) {
                 throw new \Exception('displayCallback is not callable');
@@ -718,15 +724,18 @@ class Column
     public function getExportValue(array $row, array $rows = [])
     {
         $rawValue = null;
+
         foreach ($this->getNames() as $name) {
             if (isset($row[$name])) {
                 $rawValue = $row[$name];
                 break;
             }
         }
+
         if ($rawValue !== null) {
             // if a callback is set
             $callback = $this->getExportCallback();
+
             if (!is_null($callback)) {
                 if (!is_callable($callback)) {
                     throw new \Exception('exportCallback is not callable');
@@ -737,14 +746,17 @@ class Column
                 switch ($this->getDisplayFormat()) {
                     case static::FORMAT_DATE:
                         $formatParams = $this->getDisplayFormatParams();
+
                         if (is_null($formatParams)) {
                             $formatParams = 'Y-m-d H:i:s';
                         }
+
                         if (!is_null($rawValue) && is_object($rawValue) && $rawValue instanceof \DateTimeInterface) {
                             return $rawValue->format($formatParams);
                         } else {
                             return '';
                         }
+
                         break;
                     case static::FORMAT_TEXT:
                     default:
@@ -753,6 +765,7 @@ class Column
                         } else {
                             return $rawValue;
                         }
+
                         break;
                 }
             }

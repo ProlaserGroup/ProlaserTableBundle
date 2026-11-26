@@ -28,6 +28,7 @@ class TableApiService extends AbstractTableService
         foreach ($table->getAllFilters() as $filter) {
             if (isset($queryParams[$filter->getName()])) {
                 $searchParamRaw = trim($queryParams[$filter->getName()]);
+
                 if ($searchParamRaw != '') {
                     $filters[$filter->getName()] = $searchParamRaw;
                 }
@@ -53,6 +54,7 @@ class TableApiService extends AbstractTableService
 
         if (isset($queryParams['sortColumn']) && $queryParams['sortColumn'] != '') {
             $column = $table->getColumnByName($queryParams['sortColumn']);
+
             // if column exists
             if (!is_null($column)) {
                 if (!is_null($column->getSort())) {
@@ -61,6 +63,7 @@ class TableApiService extends AbstractTableService
                     } else {
                         $sortReverse = false;
                     }
+
                     foreach ($column->getAutoSort($sortReverse) as $sortField => $sortOrder) {
                         $orderBy[$sortField] = $sortOrder;
                     }
@@ -83,6 +86,7 @@ class TableApiService extends AbstractTableService
 
         foreach ($request->query->all('hiddenColumns') ?: $request->request->all('hiddenColumns') as $hiddenColumnName => $notUsed) {
             $column = $table->getColumnByName($hiddenColumnName);
+
             if (!is_null($column)) {
                 $column->setHidden(true);
             }

@@ -58,13 +58,16 @@ class CustomSAPTableService extends TableService
             if (!isset($queryParams[$filter->getName()])) {
                 continue;
             }
+
             // Multiple inputs
             if (is_array($queryParams[$filter->getName()])) {
                 $searchParamRaw = array_map('trim', $queryParams[$filter->getName()]);
+
                 if (is_callable($filter->getQueryPartBuilder())) {
                     $callback = $filter->getQueryPartBuilder();
                     $callback($filter, $table, $queryBuilder, $searchParamRaw);
                 }
+
                 continue;
             }
 
@@ -78,6 +81,7 @@ class CustomSAPTableService extends TableService
             }
 
             list($operator, $searchParam) = $filter->getOperatorAndValue($searchParamRaw);
+
             if ('' === (string)$searchParam) {
                 continue;
             }
@@ -130,27 +134,34 @@ class CustomSAPTableService extends TableService
                 case Filter::TYPE_LIKE_WORDS_OR:
                     $binaryOperator =  Filter::TYPE_LIKE_WORDS_OR == $searchOperator ? 'OR' : 'AND';
                     $words = \array_filter(\array_map('trim', explode(' ', \trim($formattedSearch))));
+
                     if (empty($words)) {
                         break;
                     }
+
                     $sql = '(';
+
                     foreach ($words as $i => $word) {
                         if ($i > 0) {
                             $sql .= ' '.$binaryOperator.' '; // AND / OR
                         }
+
                         $termKey = 'filter_'.$filter->getName().'_t'.$i;
                         $sql .= $filter->getField() . " like :" . $termKey . " ESCAPE '\\'";
                         $queryBuilder->setParameter($termKey, '%' . $this->escapeLikeValue($word) . '%');
                     }
+
                     $sql .= ')';
                     break;
                 default:
                 case Filter::TYPE_LIKE:
                 $sql = $this->buildMultiFieldSql($filter, "%s like :filter_" . $filter->getName() . " ESCAPE '\\'", $queryBuilder, $formattedSearch);
+
                 // integer-typed fields may have replaced the LIKE placeholder with their own parameter
                 if ($sql && preg_match('/:filter_' . preg_quote($filter->getName(), '/') . '\b/', $sql)) {
                     $queryBuilder->setParameter('filter_' . $filter->getName(), '%' . $this->escapeLikeValue($formattedSearch) . '%');
                 }
+
                     break;
             }
 
@@ -214,6 +225,7 @@ class CustomSAPTableService extends TableService
 
         foreach ($request->query->all('hiddenColumns') ?: $request->request->all('hiddenColumns') as $hiddenColumnName => $notUsed) {
             $column = $table->getColumnByName($hiddenColumnName);
+
             if (!is_null($column)) {
                 $column->setHidden(true);
             }
@@ -235,6 +247,7 @@ class CustomSAPTableService extends TableService
             // past this point since only ordering/pagination/addSearch (WHERE clauses) remain,
             // none of which depend on the SELECT list.
             $narrowSelectFields = $table->getOptions()['narrowSelectFields'] ?? null;
+
             if ($narrowSelectFields) {
                 $qb->select($narrowSelectFields);
             }
@@ -258,15 +271,18 @@ class CustomSAPTableService extends TableService
 
         if (isset($queryParams['sortColumn']) && $queryParams['sortColumn'] != '') {
             $column = $table->getColumnByName($queryParams['sortColumn']);
+
             // if column exists
             if (!is_null($column)) {
                 if (!is_null($column->getSort())) {
                     $qb->resetDQLPart('orderBy');
+
                     if (isset($queryParams['sortReverse'])) {
                         $sortReverse = $queryParams['sortReverse'];
                     } else {
                         $sortReverse = false;
                     }
+
                     foreach ($column->getAutoSort($sortReverse) as $sortField => $sortOrder) {
                         $qb->addOrderBy($sortField, $sortOrder);
                     }
@@ -274,8 +290,10 @@ class CustomSAPTableService extends TableService
             }
         } elseif (!empty($table->getOptions()['defaultSortColumn'])) {
             $column = $table->getColumnByName($table->getOptions()['defaultSortColumn']);
+
             if (!is_null($column) && !is_null($column->getSort())) {
                 $qb->resetDQLPart('orderBy');
+
                 foreach ($column->getAutoSort($table->getOptions()['defaultSortReverse'] ?? false) as $sortField => $sortOrder) {
                     $qb->addOrderBy($sortField, $sortOrder);
                 }
@@ -292,20 +310,26 @@ class CustomSAPTableService extends TableService
         if ($table->haveTotalColumns()) {
             $totalQueryBuilder = clone ($qb);
             $totalQueryBuilder->setMaxResults(null)->setFirstResult(null);
+
             foreach ($table->getColumns() as $column) {
                 if ($column->isUseTotal()) {
                     $totalQueryBuilder->addSelect('SUM('.$column->getFilter()->getField(). ') AS ' . self::TOTAL_PREFIX.$column->getName());
                 }
             }
+
             $totalResults = $totalQueryBuilder->getQuery()->getResult()[0] ?? [];
+
             foreach ($table->getColumns() as $column) {
                 $totalColumnResultName = self::TOTAL_PREFIX.$column->getName();
+
                 if ($column->isUseTotal()) {
                     $callback = $column->getDisplayCallback();
+
                     if (!is_null($callback)) {
                         if (!is_callable($callback)) {
                             throw new \Exception('displayCallback is not callable');
                         }
+
                         $column->setTotal($callback($totalResults[$totalColumnResultName]) ?? 0);
                     } else {
                         $column->setTotal($totalResults[$totalColumnResultName] ?? 0);
@@ -321,6 +345,7 @@ class CustomSAPTableService extends TableService
             if (!is_null($qb->getDQLPart('groupBy'))) {
                 // results as objects
                 $objects = [];
+
                 foreach ($query->getResult(Query::HYDRATE_OBJECT) as $object) {
                     if (is_object($object)) {
                         $index = is_int($object->getId()) ? $object->getId() : (string) $object->getId();
@@ -340,6 +365,7 @@ class CustomSAPTableService extends TableService
         if ($getObjects && in_array($table->getEntityLoaderMode(), [$table::ENTITY_LOADER_REPOSITORY, $table::ENTITY_LOADER_CALLBACK])) {
             // create entities identifiers list from scalar rows
             $identifiers = [];
+
             // results as scalar
             foreach ($rows as $row) {
                 // add row identifier to array
@@ -356,6 +382,7 @@ class CustomSAPTableService extends TableService
                 if (count($entities) > 0) {
                     foreach ($rows as &$row) {
                         $row['object'] = null;
+
                         foreach ($entities as $entity) {
                             if ($row[$table->getAlias().'_'.$identifier] == $entity->getId()) {
                                 $row['object'] = $entity;
@@ -390,6 +417,7 @@ class CustomSAPTableService extends TableService
     public function loadRowsById(TableInterface $table, $identifiers): mixed
     {
         $entities = [];
+
         // if we need to use repository name
         if ($table->getEntityLoaderMode() == $table::ENTITY_LOADER_REPOSITORY) {
             // if repository name is missing
@@ -412,6 +440,7 @@ class CustomSAPTableService extends TableService
             if (!is_callable($table->getEntityLoaderCallback())) {
                 throw new \InvalidArgumentException('entity loader callback is missing or not callable for ENTITY_LOADER_CALLBACK mode');
             }
+
             // else, load entities from callback method
             $callback = $table->getEntityLoaderCallback();
             $entities = $callback($identifiers);
@@ -439,6 +468,7 @@ class CustomSAPTableService extends TableService
                 $rsm = new Query\ResultSetMapping();
                 $rsm->addScalarResult('dctrn_count', 'count');
                 $nativeQuery = $em->createNativeQuery(sprintf('SELECT COUNT(*) AS dctrn_count FROM (%s) AS dctrn_table', $sql), $rsm);
+
                 foreach ($qb->getParameters() as $item) {
                     $nativeQuery->setParameter($item->getName(), $item->getValue(), $item->getType());
                 }

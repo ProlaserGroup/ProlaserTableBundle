@@ -434,6 +434,7 @@ abstract class AbstractTable implements TableInterface
     public function getAllFilters()
     {
         $filters = $this->getFilters();
+
         foreach ($this->getColumns() as $column) {
             if (!is_null($column->getFilter())) {
                 $filters[] = $column->getFilter();

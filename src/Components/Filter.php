@@ -261,6 +261,7 @@ class Filter
         if (!in_array($type, static::TYPES)) {
             throw new \InvalidArgumentException("bad type {$type}");
         }
+
         $this->type = $type;
 
         return $this;
@@ -312,6 +313,7 @@ class Filter
         if (!in_array($dataFormat, static::FORMATS)) {
             throw new \InvalidArgumentException("bad format '{$dataFormat}'");
         }
+
         $this->dataFormat = $dataFormat;
 
         return $this;
@@ -357,6 +359,7 @@ class Filter
 
                 $simpleOperator = substr($input, 0, 1);
                 $doubleOperator = substr($input, 0, 2);
+
                 // if start with operators
                 switch ($doubleOperator) {
                     case self::TYPE_GREATER_OR_EQUAL:
@@ -413,6 +416,7 @@ class Filter
             // date/time format dd/mm/YYYY HH:ii:ss
             case self::FORMAT_DATE:
                 $params = explode('/', str_replace(array('-', ' ',':'), '/', $input));
+
                 // only year ?
                 if (count($params) == 1) {
                     $fInput = $params[0];
@@ -450,9 +454,11 @@ class Filter
                 else {
                     $fInput = $input;
                 }
+
                 break;
             case self::FORMAT_INTEGER:
                 $fInput = (int) $input;
+
                 switch ($operator) {
                     case self::TYPE_NOT_LIKE:
                         $operator = self::TYPE_NOT_EQUAL;
@@ -464,6 +470,7 @@ class Filter
                         $operator = self::TYPE_EQUAL_STRICT;
                         break;
                 }
+
                 break;
             case self::FORMAT_TEXT:
             default:

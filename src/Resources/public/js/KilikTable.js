@@ -82,6 +82,7 @@ function KilikTable(id, path, options) {
             "liveRefreshInterval",
             "showLastRefresh"
         ]
+
         for (optionKey in options) {
             if (allowedOptions.indexOf(optionKey) !== -1) {
                 this[optionKey] = options[optionKey];
@@ -124,6 +125,7 @@ function KilikTable(id, path, options) {
             if (table.page > 1) {
                 table.page--;
             }
+
             table.doReload();
         });
         // bouton suivant
@@ -176,6 +178,7 @@ function KilikTable(id, path, options) {
             event.preventDefault();
             var a = $(this);
             var sortColumn = a.attr("data-sort-column");
+
             // if same column, inverse order
             if (sortColumn === table.sortColumn) {
                 table.sortReverse = !table.sortReverse;
@@ -183,6 +186,7 @@ function KilikTable(id, path, options) {
                 table.sortColumn = sortColumn;
                 table.sortReverse = false;
             }
+
             table.sortChosenByUser = true;
             $("input[name='" + table.getFormName() + "\[sortColumn\]']").val(table.sortColumn);
             $("input[name='" + table.getFormName() + "\[sortReverse\]']").val(table.sortReverse ? 1 : 0);
@@ -207,6 +211,7 @@ function KilikTable(id, path, options) {
             table.sortColumn = table.defaultSortColumn;
             table.sortReverse = table.defaultSortReverse;
         }
+
         // always synced: the hidden inputs may have been restored from localStorage with a sort that was ignored
         $("input[name='" + table.getFormName() + "[sortColumn]']").val(table.sortColumn);
         $("input[name='" + table.getFormName() + "[sortReverse]']").val(table.sortReverse ? 1 : 0);
@@ -250,6 +255,7 @@ function KilikTable(id, path, options) {
             pColumn.removeClass(table.sortColumnClassSorted);
             pColumn.removeClass(table.sortColumnClassSortedReverse);
             pColumn.removeClass(table.sortColumnClassSortable);
+
             // remove sorted, but keep sortable
             if (pSortColumn !== table.sortColumn) {
                 pColumn.addClass(table.sortColumnClassSortable);
@@ -273,6 +279,7 @@ function KilikTable(id, path, options) {
 
         // check all columns
         input.prop("checked", true);
+
         // uncheck hidden columns
         for (key in this.hiddenColumns) {
             var hiddenColumn = this.hiddenColumns[key];
@@ -282,6 +289,7 @@ function KilikTable(id, path, options) {
             $table.find("th[data-column='" + hiddenColumn + "']").hide();
             $table.find("td[data-column='" + hiddenColumn + "']").hide();
         }
+
         // bind change
         input.change(function () {
             var input = $(this);
@@ -356,11 +364,13 @@ function KilikTable(id, path, options) {
      */
     this.loadFromLocalStorage = function () {
         var options = $.parseJSON(localStorage.getItem(this.getLocalStorageName()));
+
         if (options) {
             // clear all checkbox
             $("form[name='" + this.getFormName() + "']").find("checkbox").removeProp("checked");
             this.page = options.page;
             this.rowsPerPage = options.rowsPerPage;
+
             // Sorts saved without this flag (older versions) may be a default sort saved as if chosen: ignored
             if (options.sortChosenByUser) {
                 this.sortColumn = options.sortColumn;
@@ -378,6 +388,7 @@ function KilikTable(id, path, options) {
                     }
 
                     var multiple = $(elem).attr('multiple');
+
                     switch (true){
                         case $(elem).is(":checkbox"):
                         case $(elem).is(":radio"):
@@ -407,6 +418,7 @@ function KilikTable(id, path, options) {
         } else {
             this.hiddenColumns = this.defaultHiddenColumns;
         }
+
         $("#" + id + "_rows_per_page option[value='" + this.rowsPerPage + "']").prop("selected", true);
     }
 
@@ -486,9 +498,11 @@ function KilikTable(id, path, options) {
         });
         data.push({"name": "page", "value": this.page});
         data.push({"name": "rowsPerPage", "value": this.rowsPerPage});
+
         for (key in this.hiddenColumns) {
             data.push({"name": "hiddenColumns[" + this.hiddenColumns[key] + "]", "value": 1});
         }
+
         return JSON.stringify(data);
     }
 
@@ -500,6 +514,7 @@ function KilikTable(id, path, options) {
 
         // callback
         table.beforeAskForReload();
+
         if (this.askForReloadTimer) {
             clearTimeout(table.askForReloadTimer);
         }
@@ -514,6 +529,7 @@ function KilikTable(id, path, options) {
             if (table.getReloadSignature() === table.lastReloadSignature) {
                 return;
             }
+
             table.doReload();
         }, table.askForReloadDelay);
 
@@ -567,8 +583,10 @@ function KilikTable(id, path, options) {
 
         // Create placeholder rows
         let placeholderRows = '';
+
         for (let i = 0; i < this.rowsPerPage; i++) {
             placeholderRows += '<tr class="placeholder-row">';
+
             for (let j = 0; j < totalColumn; j++) {
                 if (j === 0 && hasMassActions) {
                     // First column = mass actions: disabled checkbox
@@ -578,6 +596,7 @@ function KilikTable(id, path, options) {
                     placeholderRows += '<td>' + singlePlaceholderHtml + '</td>';
                 }
             }
+
             placeholderRows += '</tr>';
         }
 
@@ -621,6 +640,7 @@ function KilikTable(id, path, options) {
         if (this.xhr) {
             this.xhr.abort();
         }
+
         // An explicit reload wins over a pending live refresh
         if (this.liveXhr) {
             this.liveXhr.abort();
@@ -649,6 +669,7 @@ function KilikTable(id, path, options) {
         var postData = $("form[name=" + id + "_form]").serializeArray();
         postData.push({"name": "page", "value": this.page,});
         postData.push({"name": "rowsPerPage", "value": this.rowsPerPage,});
+
         for (var key in this.hiddenColumns) {
             postData.push({"name": "hiddenColumns[" + this.hiddenColumns[key] + "]", "value": 1,});
         }
@@ -748,21 +769,27 @@ function KilikTable(id, path, options) {
         if (document.hidden) {
             return false;
         }
+
         if ((this.xhr && this.xhr.readyState !== 4) || (this.liveXhr && this.liveXhr.readyState !== 4)) {
             return false;
         }
+
         if (Date.now() - this.lastInteractionTime < this.liveRefreshIdleDelay) {
             return false;
         }
+
         if ($('[name="kilik_' + this.id + '_selected[]"]:checked', $table).length > 0) {
             return false;
         }
+
         if (active && /^(INPUT|SELECT|TEXTAREA)$/.test(active.tagName) && this.isTableElement(active)) {
             return false;
         }
+
         if ($('.dropdown-menu.show', $table).length > 0 || $('.modal.show').length > 0) {
             return false;
         }
+
         // Filters changed but not applied yet: the user is still typing them
         if (this.getReloadSignature() !== this.lastReloadSignature) {
             return false;
@@ -786,7 +813,9 @@ function KilikTable(id, path, options) {
             if (table.lastInteractionTime > startedAt || !table.isIdleForLiveRefreshApply()) {
                 return;
             }
+
             table.updateLastReloadTime();
+
             if (data.tableBody === table.lastTableBody) {
                 return;
             }
@@ -820,6 +849,7 @@ function KilikTable(id, path, options) {
     this.highlightChangedRows = function (previousRows) {
         $("#" + id + "_body > tr").each(function () {
             var signature = $(this).text().replace(/\s+/g, ' ').trim();
+
             if (!previousRows[signature]) {
                 $(this).addClass('kilik-row-live-updated');
             }
@@ -896,16 +926,20 @@ function KilikTable(id, path, options) {
      */
     this.renderLastRefresh = function () {
         var shown = this.showLastRefresh === null ? this.liveRefreshInterval > 0 : this.showLastRefresh;
+
         if (!shown) {
             return;
         }
 
         var $label = $('#' + id + '_last_refresh');
+
         if ($label.length === 0) {
             var $button = $('#' + id + '_submit');
+
             if ($button.length === 0) {
                 return;
             }
+
             $label = $('<span>', {
                 id: id + '_last_refresh',
                 'class': 'kilik-last-refresh',
@@ -961,6 +995,7 @@ function KilikTable(id, path, options) {
                         checkedRows.push($(this).val());
                     }
                 });
+
                 if (action !== '') {
                     form.attr("action", action);
                     form.submit();
@@ -1002,9 +1037,11 @@ function KilikTable(id, path, options) {
      */
     this.checkAll = function (status) {
         var tableId = this.id;
+
         if (status === undefined) {
             status = true;
         }
+
         $('[name="kilik_' + tableId + '_selected[]"]').each(function () {
             $(this).prop('checked', status);
         });

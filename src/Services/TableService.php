@@ -47,13 +47,16 @@ class TableService extends AbstractTableService
             if (!isset($queryParams[$filter->getName()])) {
                 continue;
             }
+
             // Multiple inputs
             if (is_array($queryParams[$filter->getName()])) {
                 $searchParamRaw = array_map('trim', $queryParams[$filter->getName()]);
+
                 if (is_callable($filter->getQueryPartBuilder())) {
                     $callback = $filter->getQueryPartBuilder();
                     $callback($filter, $table, $queryBuilder, $searchParamRaw);
                 }
+
                 continue;
             }
 
@@ -67,6 +70,7 @@ class TableService extends AbstractTableService
             }
 
             list($operator, $searchParam) = $filter->getOperatorAndValue($searchParamRaw);
+
             if ('' === (string)$searchParam) {
                 continue;
             }
@@ -119,27 +123,34 @@ class TableService extends AbstractTableService
                 case Filter::TYPE_LIKE_WORDS_OR:
                     $binaryOperator =  Filter::TYPE_LIKE_WORDS_OR == $searchOperator ? 'OR' : 'AND';
                     $words = array_filter(array_map('trim', explode(' ', trim($formattedSearch))));
+
                     if (empty($words)) {
                         break;
                     }
+
                     $sql = '(';
+
                     foreach ($words as $i => $word) {
                         if ($i > 0) {
                             $sql .= ' '.$binaryOperator.' '; // AND / OR
                         }
+
                         $termKey = 'filter_'.$filter->getName().'_t'.$i;
                         $sql .= $filter->getField() . " like :" . $termKey . " ESCAPE '\\'";
                         $queryBuilder->setParameter($termKey, '%' . $this->escapeLikeValue($word) . '%');
                     }
+
                     $sql .= ')';
                     break;
                 default:
                 case Filter::TYPE_LIKE:
                 $sql = $this->buildMultiFieldSql($filter, "%s like :filter_" . $filter->getName() . " ESCAPE '\\'", $queryBuilder, $formattedSearch);
+
                 // integer-typed fields may have replaced the LIKE placeholder with their own parameter
                 if ($sql && preg_match('/:filter_' . preg_quote($filter->getName(), '/') . '\b/', $sql)) {
                     $queryBuilder->setParameter('filter_' . $filter->getName(), '%' . $this->escapeLikeValue($formattedSearch) . '%');
                 }
+
                     break;
             }
 
@@ -201,6 +212,7 @@ class TableService extends AbstractTableService
 
         foreach ($request->query->all('hiddenColumns') ?: $request->request->all('hiddenColumns') as $hiddenColumnName => $notUsed) {
             $column = $table->getColumnByName($hiddenColumnName);
+
             if (!is_null($column)) {
                 $column->setHidden(true);
             }
@@ -232,15 +244,18 @@ class TableService extends AbstractTableService
 
         if (isset($queryParams['sortColumn']) && $queryParams['sortColumn'] != '') {
             $column = $table->getColumnByName($queryParams['sortColumn']);
+
             // if column exists
             if (!is_null($column)) {
                 if (!is_null($column->getSort())) {
                     $qb->resetDQLPart('orderBy');
+
                     if (isset($queryParams['sortReverse'])) {
                         $sortReverse = $queryParams['sortReverse'];
                     } else {
                         $sortReverse = false;
                     }
+
                     foreach ($column->getAutoSort($sortReverse) as $sortField => $sortOrder) {
                         $qb->addOrderBy($sortField, $sortOrder);
                     }
@@ -251,14 +266,17 @@ class TableService extends AbstractTableService
         // force a final ordering by identifier (skip if already in ORDER BY)
         $orderFields = $table->getIdentifierFieldNames() ?? $table->getAlias() . '.id';
         $existingOrderBy = [];
+
         foreach ($qb->getDQLPart('orderBy') as $orderBy) {
             foreach ($orderBy->getParts() as $part) {
                 // each part looks like "i.itemCode ASC" — extract just the field name
                 $existingOrderBy[] = strtolower(trim(preg_replace('/\s+(asc|desc)$/i', '', $part)));
             }
         }
+
         foreach (explode(',', $orderFields) as $orderField) {
             $orderField = trim($orderField);
+
             if (!in_array(strtolower($orderField), $existingOrderBy, true)) {
                 $qb->addOrderBy($orderField, 'asc');
             }
@@ -267,20 +285,26 @@ class TableService extends AbstractTableService
         if ($table->haveTotalColumns()) {
             $totalQueryBuilder = clone ($qb);
             $totalQueryBuilder->setMaxResults(null)->setFirstResult(null);
+
             foreach ($table->getColumns() as $column) {
                 if ($column->isUseTotal()) {
                     $totalQueryBuilder->addSelect('SUM('.$column->getFilter()->getField(). ') AS ' . self::TOTAL_PREFIX.$column->getName());
                 }
             }
+
             $totalResults = $totalQueryBuilder->getQuery()->getResult()[0] ?? [];
+
             foreach ($table->getColumns() as $column) {
                 $totalColumnResultName = self::TOTAL_PREFIX.$column->getName();
+
                 if ($column->isUseTotal()) {
                     $callback = $column->getDisplayCallback();
+
                     if (!is_null($callback)) {
                         if (!is_callable($callback)) {
                             throw new \Exception('displayCallback is not callable');
                         }
+
                         $column->setTotal($callback($totalResults[$totalColumnResultName]) ?? 0);
                     } else {
                         $column->setTotal($totalResults[$totalColumnResultName] ?? 0);
@@ -296,6 +320,7 @@ class TableService extends AbstractTableService
             if (!is_null($qb->getDQLPart('groupBy'))) {
                 // results as objects
                 $objects = [];
+
                 foreach ($query->getResult(Query::HYDRATE_OBJECT) as $object) {
                     if (is_object($object)) {
                         $index = is_int($object->getId()) ? $object->getId() : (string) $object->getId();
@@ -315,6 +340,7 @@ class TableService extends AbstractTableService
         if ($getObjects && in_array($table->getEntityLoaderMode(), [$table::ENTITY_LOADER_REPOSITORY, $table::ENTITY_LOADER_CALLBACK])) {
             // create entities identifiers list from scalar rows
             $identifiers = [];
+
             // results as scalar
             foreach ($rows as $row) {
                 // add row identifier to array
@@ -331,6 +357,7 @@ class TableService extends AbstractTableService
                 if (count($entities) > 0) {
                     foreach ($rows as &$row) {
                         $row['object'] = null;
+
                         foreach ($entities as $entity) {
                             if ($row[$this->getScalarIdentifierKey($table)] == $entity->getId()) {
                                 $row['object'] = $entity;
@@ -365,6 +392,7 @@ class TableService extends AbstractTableService
     public function loadRowsById(TableInterface $table, $identifiers)
     {
         $entities = [];
+
         // if we need to use repository name
         if ($table->getEntityLoaderMode() == $table::ENTITY_LOADER_REPOSITORY) {
             // if repository name is missing
@@ -387,6 +415,7 @@ class TableService extends AbstractTableService
             if (!is_callable($table->getEntityLoaderCallback())) {
                 throw new \InvalidArgumentException('entity loader callback is missing or not callable for ENTITY_LOADER_CALLBACK mode');
             }
+
             // else, load entities from callback method
             $callback = $table->getEntityLoaderCallback();
             $entities = $callback($identifiers);
@@ -414,6 +443,7 @@ class TableService extends AbstractTableService
                 $rsm = new Query\ResultSetMapping();
                 $rsm->addScalarResult('dctrn_count', 'count');
                 $nativeQuery = $em->createNativeQuery(sprintf('SELECT COUNT(*) AS dctrn_count FROM (%s) AS dctrn_table', $sql), $rsm);
+
                 foreach ($qb->getParameters() as $item) {
                     $nativeQuery->setParameter($item->getName(), $item->getValue(), $item->getType());
                 }
@@ -466,6 +496,7 @@ class TableService extends AbstractTableService
             if (count($fields) <= 1) {
                 return sprintf($template, $filter->getField());
             }
+
             $parts = array_map(fn(string $f) => sprintf($template, $f), $fields);
 
             return '(' . implode(' OR ', $parts) . ')';
@@ -474,10 +505,12 @@ class TableService extends AbstractTableService
         // Type-aware path
         if (count($fields) <= 1) {
             $type = $filter->getFieldType(0, $filter->getField() ?? '');
+
             if ($type === 'integer') {
                 if (!is_numeric($rawValue)) {
                     return '';
                 }
+
                 $intParam = 'filter_' . $filter->getName() . '_int_0';
                 $queryBuilder->setParameter($intParam, (int)$rawValue);
 
@@ -488,12 +521,15 @@ class TableService extends AbstractTableService
         }
 
         $parts = [];
+
         foreach ($fields as $i => $field) {
             $type = $filter->getFieldType($i, $field);
+
             if ($type === 'integer') {
                 if (!is_numeric($rawValue)) {
                     continue; // non-numeric input cannot match an integer field
                 }
+
                 $intParam = 'filter_' . $filter->getName() . '_int_' . $i;
                 $queryBuilder->setParameter($intParam, (int)$rawValue);
                 $parts[] = "$field = :$intParam";
@@ -516,6 +552,7 @@ class TableService extends AbstractTableService
     private function getScalarIdentifierKey(TableInterface $table): string
     {
         $identifierFieldNames = $table->getIdentifierFieldNames();
+
         if ($identifierFieldNames) {
             $first = trim(explode(',', $identifierFieldNames)[0]);
             return str_replace('.', '_', $first);

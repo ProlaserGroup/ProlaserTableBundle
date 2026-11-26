@@ -14,6 +14,7 @@ class FilterDateTest extends TestCase
     {
         $assertPeriodFromInput = function (FilterDate $filter, string $input, string $expectedStart, string $expectedEnd) {
             static $class, $method;
+
             if (null === $class) {
                 $class = new \ReflectionClass(FilterDate::class);
                 $method = $class->getMethod('getPeriodFromInput');
@@ -83,6 +84,7 @@ class FilterDateTest extends TestCase
     {
         $assertQuery = function (FilterDate $filter, string $operator, string $expected) {
             static $class, $method;
+
             if (null === $class) {
                 $class = new \ReflectionClass(FilterDate::class);
                 $method = $class->getMethod('buildWhereQuery');
@@ -109,6 +111,7 @@ class FilterDateTest extends TestCase
             $qb->expects($this->once())->method('andWhere')->with($this->equalTo($expectedQuery));
 
             $consecutiveParameters = [];
+
             foreach ($expectedParameters as $key => $rawDate) {
                 $consecutiveParameters[] = [$key, date_create_immutable($rawDate)];
             }

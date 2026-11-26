@@ -84,9 +84,11 @@ class Table extends AbstractTable
         $rootEntity = $this->queryBuilder->getRootEntities()[0];
         $metadata = $this->queryBuilder->getEntityManager()->getMetadataFactory()->getMetadataFor($rootEntity);
         $identifiers = array();
+
         foreach ($metadata->getIdentifierFieldNames() as $identifierFieldName) {
             $identifiers[] = $this->getAlias().'.'.$identifierFieldName;
         }
+
         $rootEntityIdentifier = implode(',', $identifiers);
         $this->setIdentifierFieldNames($rootEntityIdentifier ?: null);
 

@@ -29,11 +29,13 @@ class FilterDate extends Filter
     {
         $this->setQueryPartBuilder(function (Filter $filter, Table $table, QueryBuilder $qb, $rawInput) {
             $rawInput = trim((string) $rawInput);
+
             if ('' === $rawInput) {
                 return;
             }
 
             list($operator, $input) = $this->getOperatorAndValue($rawInput);
+
             if ('' === (string) $input) {
                 switch ($operator) {
                     case static::TYPE_EQUAL:
@@ -46,6 +48,7 @@ class FilterDate extends Filter
                         return;
                 }
             }
+
             if (!in_array($operator, static::TYPES)) {
                 $operator = static::TYPE_EQUAL;
             }
@@ -57,9 +60,11 @@ class FilterDate extends Filter
             }
 
             $query = $this->buildWhereQuery($operator);
+
             if (false !== strpos($query, $this->buildPeriodStartParameterName())) {
                 $qb->setParameter($this->buildPeriodStartParameterName(), $period[0]);
             }
+
             if (false !== strpos($query, $this->buildPeriodEndParameterName())) {
                 $qb->setParameter($this->buildPeriodEndParameterName(), $period[1]);
             }
@@ -88,6 +93,7 @@ class FilterDate extends Filter
         if (!in_array($inputFormat, static::INPUT_FORMATS)) {
             throw new \InvalidArgumentException('Unexpected input format');
         }
+
         $this->inputFormat = $inputFormat;
 
         return $this;
@@ -105,30 +111,35 @@ class FilterDate extends Filter
 
         // Without second
         $format = trim(str_replace('s', '', $format), '-: ');
+
         if (false !== $date = date_create_immutable_from_format('!'.$format, $input)) {
             return $date->getLastErrors() ? null : [$date, $date->modify('+59 seconds')];
         }
 
         // Without minute
         $format = trim(str_replace('i', '', $format), '-: ');
+
         if (false !== $date = date_create_immutable_from_format('!'.$format, $input)) {
             return $date->getLastErrors() ? null : [$date, $date->modify('+1 hour -1 second')];
         }
 
         // Only date (without time)
         $format = trim(str_replace('H', '', $format), '-: ');
+
         if (false !== $date = date_create_immutable_from_format('!'.$format, $input)) {
             return $date->getLastErrors() ? null : [$date, $date->modify('+1 day -1 second')];
         }
 
         // Only month and year
         $format = trim(str_replace('d', '', $format), '-: ');
+
         if (false !== $date = date_create_immutable_from_format('!'.$format, $input)) {
             return $date->getLastErrors() ? null : [$date, $date->modify('+1 month -1 second')];
         }
 
         // Only year
         $format = trim(str_replace('m', '', $format), '-: ');
+
         if (false !== $date = date_create_immutable_from_format('!'.$format, $input)) {
             return $date->getLastErrors() ? null : [$date, $date->modify('+1 year -1 second')];
         }

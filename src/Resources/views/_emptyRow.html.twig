@@ -1,7 +1,9 @@
 {# @KilikTable/_emptyRow.html.twig #}
 {# Body row shown when the current filters match nothing (use in the {% else %} of the rows loop) #}
+{# Exact column count: with a fixed table layout, a larger colspan creates extra columns that crush the real ones #}
+{% set columnCount = table.columns|filter(column => not column.hidden)|length + (table.massActions|length ? 1 : 0) %}
 <tr class="kt-empty-row">
-    <td colspan="100">
+    <td colspan="{{ columnCount }}">
         {{ ux_icon('mdi:table-search', { height: '32', width: '32' }) }}
         <span class="kt-empty-title">{{ "kiliktable.no_result"|trans }}</span>
         {{ "kiliktable.no_result_hint"|trans }}

@@ -373,9 +373,15 @@ function KilikTable(id, path, options) {
 
             // Sorts saved without this flag (older versions) may be a default sort saved as if chosen: ignored
             if (options.sortChosenByUser) {
-                this.sortColumn = options.sortColumn;
-                this.sortReverse = options.sortReverse;
-                this.sortChosenByUser = true;
+                // The column may have been removed from the table since: the server would then sort by id, oldest rows
+                // first, without any sorted column shown. Back to the first page of the default sort instead
+                if ($("#" + id).find("[data-sort-column='" + options.sortColumn + "']").length > 0) {
+                    this.sortColumn = options.sortColumn;
+                    this.sortReverse = options.sortReverse;
+                    this.sortChosenByUser = true;
+                } else {
+                    this.page = 1;
+                }
             }
 
             if (!this.skipLoadFilterFromLocalStorage) {
